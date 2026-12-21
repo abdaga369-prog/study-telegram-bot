@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,8 +30,12 @@ class Settings:
         except ImportError:
             pass
 
-        token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-        api_key = os.getenv("AI_API_KEY", "").strip()
+        # Tolerate values pasted with surrounding text or line breaks:
+        # extract the token itself and drop all whitespace from the key.
+        raw_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
+        match = re.search(r"\d{5,}:[A-Za-z0-9_-]{20,}", raw_token)
+        token = match.group(0) if match else "".join(raw_token.split())
+        api_key = "".join(os.getenv("AI_API_KEY", "").split())
         if not token:
             raise RuntimeError("TELEGRAM_BOT_TOKEN is missing. Copy .env.example to .env and fill it in.")
         if not api_key:
@@ -49,9 +54,9 @@ class Settings:
         return cls(
             telegram_token=token,
             ai_api_key=api_key,
-            ai_model=os.getenv("AI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
-            ai_base_url=os.getenv("AI_BASE_URL", "").strip() or None,
-            data_dir=Path(os.getenv("DATA_DIR", "data")),
+            ai_model="".join(os.getenv("AI_MODEL", "gpt-4o-mini").split()) or "gpt-4o-mini",
+            ai_base_url="".join(os.getenv("AI_BASE_URL", "").split()) or None,
+            data_dir=Path(os.getenv("DATA_DIR", "data").strip() or "data"),
             max_file_mb=int(os.getenv("MAX_FILE_MB", "20")),
             allowed_user_ids=allowed,
             admin_user_ids=parse_ids("ADMIN_USER_IDS"),
